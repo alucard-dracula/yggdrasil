@@ -241,6 +241,7 @@ cp -fr ../Release-Win32/mgw15/yggr_lua_base_type.dll ./
 "../Release-Win32/mgw15/math_division_ex_test.exe" --batch-test
 "../Release-Win32/mgw15/math_elo_rating_test.exe" --batch-test
 "../Release-Win32/mgw15/math_factorial_test.exe" --batch-test
+"../Release-Win32/mgw15/math_failed_rational_test.exe" --batch-test
 "../Release-Win32/mgw15/math_fast_sqrt_check.exe" --batch-test
 "../Release-Win32/mgw15/math_gcd_lcm_test.exe" --batch-test
 "../Release-Win32/mgw15/math_math_some_test.exe" --batch-test

@@ -1,56 +1,87 @@
-# size_container.hpp
+# size_container.hpp 文档
 
-概述
-- 提供 `size_container<Size>` 模板，用于在网络包头中存储三个尺寸字段：表示序列化大小类型的长度、info 区域大小、data 区域大小。类内以固定字节缓冲表示（E_length = sizeof(Size) * 3）。
+## 文件简介
 
-模板参数
-- `Size`：无符号整型（如 `u16`/`u32`），要求为整型且无符号。
+`size_container.hpp` 定义 `yggr::network::size_container`，用于在固定长度的头部中保存长度字段宽度标记、信息区大小和数据区大小。对象可通过 `buf()` 作为原始字节缓冲区访问，并提供网络字节序转换。
 
-重要类型
-- `size_type`：等于模板参数 `Size`。
-- 常量 `E_length`：字节缓冲总长度（`sizeof(size_type) * 3`）。
-
-构造与赋值
-- 默认构造：初始化 `_size_t_size` 为 `sizeof(yggr::ser_size_type)`，其它为 0。
-- `size_container(info_size, data_size)`：以给定 info 与 data 大小构造。
-- 通过缓冲区或迭代器构造：从包含至少 `E_length` 字节的缓冲拷贝内部表示。
-- 支持 `operator=` 从缓冲区赋值，也支持拷贝赋值。
-
-访问器
-- `info_size()` / `data_size()`：获取或返回引用以修改对应大小。
-- `count_size()`：返回 info + data 的和。
-- `size()`：静态函数，返回 `E_length`。
-- `size_size()`：静态函数，返回 `sizeof(size_type)`。
-- `buf()`：返回内部原始字节缓冲指针（`u8*` / `const u8*`）。
-- `effective()`：检查内部 `_size_t_size` 是否等于 `sizeof(yggr::ser_size_type)`。
-
-字节序转换
-- `hton()` / `ntoh()`：返回转换后副本（分别对三字段调用 `yggr::network::hton` / `ntoh`）。
-
-实现细节与注意点
-- 内部使用 union 将三个 `size_type` 字段与固定长度字节数组 `_buf[E_length]` 共享内存，便于直接写入/读取网络缓冲。
-- 构造/赋值中对缓冲长度进行断言（`assert(buf.size() >= E_length)` 或迭代器长度检查）。
-- `_size_t_size` 在拷贝赋值中不被覆盖（注释中说明该字段为 const 行为意图），仅在构造时设置。
-- 依赖 `yggr::ser_size_type` 以确定序列化中记录 size 的字节数。
-
-示例（伪代码）
+## 模板参数
 
 ```cpp
-typedef yggr::network::size_container<u32> szc;
-// 构造
-szc s(128, 1024);
-assert(s.count_size() == 1152);
-// 写入缓冲并发送：
-u8* p = s.buf(); // 长度为 szc::size()
-// 网络字节序发送
-szc out = s.hton();
-send_raw(out.buf(), szc::size());
+template<
+    typename Size = u32,
+    Size SizeLim = static_cast<Size>(128) << 10
+>
+class size_container;
 ```
 
-何时使用
-- 需要在自定义协议中在消息前置固定尺寸头部（info 长度 + data 长度）并以原始字节形式直接写入/读取时。
+- `Size`：三个字段及长度相关接口使用的类型，必须是无符号整数。
+- `SizeLim`：信息区和数据区的大小上限；默认值在默认 `u32` 配置下为 128 KiB。
 
-文件
-- 源文件：`size_container.hpp`（查看实现以获取完整断言与字节序工具依赖）。
+## 类型与常量
 
-----
+- `size_type`：`Size`。
+- `size_limit_type`：值为 `SizeLim` 的编译期整数类型。
+- `E_length`：缓冲区长度，等于 `sizeof(size_type) * 3`。
+
+内部三个字段依次为：
+
+1. `_size_t_size`：长度字段使用的序列化大小类型宽度，默认初始化为 `sizeof(yggr::ser_size_type)`。
+2. `_info_size`：信息区大小。
+3. `_data_size`：数据区大小。
+
+三字段与长度为 `E_length` 的字节数组共享存储。
+
+## 构造、赋值与交换
+
+- 默认构造：设置宽度标记为 `sizeof(yggr::ser_size_type)`，信息区和数据区大小设为零。
+- `size_container(info_size, data_size)`：设置两个区域大小，并初始化宽度标记。
+- 从缓冲区构造：要求缓冲区至少有 `E_length` 字节，并复制头部字节。
+- 从迭代器范围构造：要求范围至少有 `E_length` 字节并复制头部；实现通过 `e - s` 计算长度，因此迭代器需支持差值运算。
+- 支持拷贝、移动赋值；也可通过缓冲区赋值，复制前 `E_length` 个字节。
+- `swap()` 交换三个字段；另提供非成员 `swap` 以支持 ADL。
+
+缓冲区长度要求由 `assert` 检查。调用方应确保输入缓冲区或迭代器范围满足长度要求。
+
+## 访问器与大小查询
+
+- `info_size()`、`data_size()`：非 `const` 重载返回可修改字段的引用；`const` 重载返回字段值。
+- `count_size()`：对象有效时返回信息区与数据区大小之和，否则返回 `0`。
+- `size()`：返回头部字节数 `E_length`。
+- `size_size()`：返回 `sizeof(size_type)`。
+- `limit_size()`：返回配置的 `SizeLim`。
+- `buf()`：返回内部头部字节数组的可变或常量指针。
+
+## 有效性检查
+
+`effective()` 在以下条件全部满足时返回 `true`：
+
+- `_size_t_size` 等于 `sizeof(yggr::ser_size_type)`；
+- 信息区和数据区大小均非零；
+- 两个区域的大小分别严格小于 `SizeLim`；
+- 数据区大小不超过 `SizeLim - 信息区大小`。
+
+因此总大小允许等于上限，但任一区域单独等于上限时对象无效。通过可变 `info_size()` 或 `data_size()` 修改字段后，调用 `effective()` 或 `count_size()` 可检查更新后的状态。
+
+## 字节序转换
+
+- `hton()`：对宽度标记、信息区大小和数据区大小分别调用 `yggr::network::hton()`，并返回转换后的新对象。
+- `ntoh()`：对三个字段分别调用 `yggr::network::ntoh()`，并返回转换后的新对象。
+
+原对象不被这两个函数修改。需要读写原始头部时，可对转换后的对象调用 `buf()`。
+
+## 用法示例
+
+```cpp
+#include <yggr/network/size_container.hpp>
+
+yggr::network::size_container<> sizes(64, 1024);
+if(sizes.effective())
+{
+    yggr::network::size_container<> wire_sizes = sizes.hton();
+    const yggr::u8* header = wire_sizes.buf();
+    const yggr::u32 header_bytes =
+        yggr::network::size_container<>::size();
+}
+```
+
+使用自定义 `Size` 时，应确保 `SizeLim` 可由该类型表示，并适合协议所需的最大长度。

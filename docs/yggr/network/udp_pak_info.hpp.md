@@ -1,51 +1,71 @@
-# udp_pak_info.hpp
+# udp_pak_info.hpp 文档
 
-概述
-- 定义 UDP 包相关的基础类型：`udp_pak_id`（包 ID）与 `udp_pak_header`（包头）。
-- 这些类型用于标识 UDP 分片、描述分片索引/计数/数据长度/类型，并提供缓冲序列化/反序列化与交换/比较操作。
+## 文件简介
 
-类型说明
-- `udp_pak_id`：
-  - 内部使用 `u64` 作为 `id_type`，常量 `E_LENGTH = sizeof(id_type)`（通常为 8 字节）。
-  - 提供从/到缓冲的序列化接口：`to_buffer<Buffer>()`、`to_buffer(Buffer&)` 与 `from_buffer`（支持容器和迭代器重载）。
-  - 支持移动/拷贝构造与赋值、`swap`、以及与 `id_type` 的比较运算（`operator==`/`!=`）。
+`udp_pak_info.hpp` 定义 UDP 包标识 `udp_pak_id` 和固定长度包头 `udp_pak_header`。两者提供主机字节序与网络字节序之间的转换、缓冲区读写及交换支持；包头字段本身的业务含义由使用方约定。
 
-- `udp_pak_header`：
-  - 常量 `E_LENGTH = 8`，并定义字段的偏移与长度：`idx(2B)`、`count(2B)`、`size(2B)`、`type(2B)`。
-  - 成员字段：`u16 idx, count, size, type`，分别表示分片索引、总分片数、当前分片数据长度、分片类型（如 static/dynamic 标识）。
-  - 提供 `to_buffer`/`from_buffer`（容器与迭代器版本）来做网络字节序的读写（内部使用 `yggr::network::hton/ntoh`）。
-  - 支持移动/拷贝赋值、`swap`、并导出到 `swap_support`/`std`/`boost` 命名空间以便 ADL `swap`。
+## `udp_pak_id`
 
-字节序与缓冲细节
-- `to_buffer` 将字段转换为网络字节序（`hton`）并写入固定长度缓冲；`from_buffer` 则从缓冲读取并使用 `ntoh` 恢复主机字节序。
-- 支持直接将值 reinterpret_cast 到目标缓冲的元素类型，但假定缓冲元素大小为 1 字节，且内存对齐安全。
+### 类型与接口
 
-用例示例（伪代码）
+- `id_type`：`u64`。
+- `E_LENGTH`：ID 编码长度，等于 `sizeof(id_type)`（通常为 8 字节）。
+- 支持默认构造（ID 为零）、以 `id_type` 构造、拷贝/移动以及赋值。
+- 可转换为 `id_type&` 或 `const id_type&`；`compare_eq()` 和 `operator==` / `operator!=` 支持与 ID 值或另一个 `udp_pak_id` 比较。
+- `swap()` 交换 ID 值。
+
+### 缓冲区接口
+
+- `to_buffer<Buffer>()`：创建并返回含网络字节序 ID 的缓冲区。
+- `to_buffer(Buffer&)`：将网络字节序 ID 写入传入缓冲区并返回该缓冲区的引用。
+- `from_buffer(buf)`、`from_buffer(s, e)`：从缓冲区或迭代器范围读取 ID；可读取长度不足 `E_LENGTH` 时返回 `false`，否则转换为主机字节序并返回 `true`。
+
+## `udp_pak_header`
+
+### 布局
+
+包头固定为 8 字节，由四个网络字节序的 `u16` 字段组成：
+
+| 偏移 | 字段 | 字节数 | 常见用途 |
+| ---: | --- | ---: | --- |
+| 0 | `idx` | 2 | 分片索引 |
+| 2 | `count` | 2 | 分片总数 |
+| 4 | `size` | 2 | 当前分片数据长度 |
+| 6 | `type` | 2 | 包或分片类型 |
+
+`idx`、`count`、`size`、`type` 均为公开成员。默认构造将它们设为零；也可通过四个 `u16` 参数构造。
+
+### 缓冲区接口
+
+- `E_LENGTH`：头部长度，固定为 8 字节。
+- `to_buffer<Buffer>()`、`to_buffer(Buffer&)`：调整目标缓冲区长度为 `E_LENGTH`，按上述布局写入网络字节序字段。
+- `from_buffer(buf)`、`from_buffer(s, e)`：从缓冲区或迭代器范围解析字段；数据不足 8 字节时返回 `false`，否则转换为主机字节序并返回 `true`。
+- `swap()`：交换四个字段。
+
+## 使用示例
 
 ```cpp
-udp_pak_id id(12345);
-auto id_buf = id.to_buffer<std::vector<uint8_t>>();
+#include <yggr/network/udp_pak_info.hpp>
+#include <vector>
 
-udp_pak_header hdr(0, 3, 512, udp_packet::E_static);
-auto hbuf = hdr.to_buffer<std::vector<uint8_t>>();
+yggr::network::udp_pak_id id(12345);
+std::vector<yggr::u8> id_bytes =
+    id.to_buffer<std::vector<yggr::u8> >();
 
-// 解析
-udp_pak_id id2;
-if(id2.from_buffer(id_buf)) {
-    // ok
-}
-udp_pak_header hdr2;
-if(hdr2.from_buffer(hbuf)) {
-    // ok
+yggr::network::udp_pak_header header(0, 3, 512, 1);
+std::vector<yggr::u8> header_bytes =
+    header.to_buffer<std::vector<yggr::u8> >();
+
+yggr::network::udp_pak_header parsed;
+if(parsed.from_buffer(header_bytes))
+{
+    // parsed 字段已转换为主机字节序
 }
 ```
 
-注意事项
-- 直接使用 reinterpret_cast 操作缓冲时，请确保目标缓冲类型的 value_type 字节宽度为 1 字节。
-- `udp_pak_header::from_buffer(InputIter s, InputIter e)` 使用 `iterator_ex::advance_copy` 从任意迭代器抽取固定偏移的字节序列，兼容非随机访问迭代器。
-- 这些类型是 UDP 包拆分/重组与校验的基础，通常与 `udp_packet` / `udp_packet_wrap` / `udp_packets_collecter` 搭配使用。
+## 注意事项
 
-文件
-- 源文件：`udp_pak_info.hpp`（位于同目录）。
-
-----
+- 解析接口只检查缓冲区是否达到最小长度；不会验证字段之间的逻辑关系，也不会检查 `size` 是否与实际负载长度相符。
+- 缓冲区按字节存放，长度以字节计。实现通过 `reinterpret_cast` 将缓冲区地址解释为 `u64` 或 `u16`；使用自定义缓冲区或迭代器时，应确保底层数据连续、元素表示为单字节，并满足相应类型的对齐要求。非连续迭代器不能安全地作为这些解析接口的输入。
+- `udp_pak_header` 的 `type` 只是字段值；本文件不定义其枚举或校验规则。
+- 两种类型均提供非成员 `swap`，并将交换函数引入 `std` 和 `boost` 命名空间以供交换调用查找。

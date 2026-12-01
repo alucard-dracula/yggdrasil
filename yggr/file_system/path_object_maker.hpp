@@ -86,8 +86,6 @@ protected:
 			> conv_type;
 		typedef typename conv_type::result_type iter_pair_type;
 
-		//typedef regular_parse::detail::string_helper<path_string_type> path_string_h_type;
-
 		path_type path;
 
 		if(base_type::check_path_name(s, e))

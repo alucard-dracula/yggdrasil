@@ -118,7 +118,11 @@ private:
 
 private:
 	typedef yggr::network::packets_support::opackets_queue<this_type> out_queue_type;
+	
 	YGGR_PP_FRIEND_TYPENAME(out_queue_type);
+	
+	template<typename T1, typename T2, typename T3>
+	friend class packets_support::detail::opacket_container;
 
 protected:
 	explicit tcp_async_strand_io(link_init_type& link_init)
@@ -131,11 +135,13 @@ protected:
 	}
 
 protected:
-
 	template<typename Pak, typename Handler> inline
 	void send_packet(Pak& pak, const Handler& handler)
 	{
-		_out_queue.send_packet(*this, pak, handler);
+		if(pak.size())
+		{
+			_out_queue.send_packet(*this, pak, handler);
+		}
 	}
 
 	inline void next_send(void)
@@ -158,15 +164,17 @@ protected:
 		linker_type::close();
 	}
 
-protected:
-
+private:
 	template<typename Pak, typename Handler> inline
 	void exec_send_packet(Pak& pak, const Handler& handler)
 	{
 		typedef Pak pak_type;
 		typedef typename pak_type::packet_tag_type tag_type;
 
-		this_type::prv_send_packet(pak, handler, static_cast<tag_type*>(0));
+		if(pak.size())
+		{
+			this_type::prv_send_packet(pak, handler, static_cast<tag_type*>(0));
+		}
 	}
 
 private:
@@ -175,7 +183,7 @@ private:
 	{
 		::yggr::array<boost::asio::const_buffer, 1> bufs;
 
-		if(pak.data_buf())
+		if(pak.size() && pak.data_buf())
 		{
 			bufs[0] = boost::asio::const_buffer(
 						reinterpret_cast<const void*>(pak.data_buf()),
@@ -192,7 +200,13 @@ private:
 		typedef typename pak_type::size_container_type size_container_type;
 		typedef typename pak_type::net_info_type net_info_type;
 
+		if(!pak.size())
+		{
+			return;
+		}
+
 		size_container_type size_cont = yggr::network::hton(size_container_type(pak.net_info_size(), pak.data_size()));
+
 		const net_info_type& net_info = pak.net_info();
 
 		::yggr::array<boost::asio::const_buffer, 3> bufs;
@@ -238,7 +252,7 @@ private:
 		}
 
 		assert(!pak_type::size_size());
-		std::size_t buf_size = pak_type::buf_size();
+		size_type buf_size = pak_type::buf_size();
 		if(!buf_size)
 		{
 			_s_recv_buf_queue.back(precv_buf);
@@ -465,20 +479,23 @@ private:
 
 			size_container_type size_cont(yggr::network::ntoh(size_container_type(*precv_buf)));
 
-			if(!size_cont.effective())
+			size_type count_buf_size = size_cont.count_size();
+
+			if(!count_buf_size)
 			{
 				_s_recv_buf_queue.back(precv_buf);
+
 				boost::system::error_code err(boost::asio::error::invalid_argument);
 				pak_type pak;		
 				this_type::prv_s_call_handler_0<handler_type>(any_handler, err, pak);
 				return;
 			}
 
-			std::size_t count_buf_size = size_cont.count_size();
-			std::size_t header_buf_size = size_cont.info_size();
-			std::size_t data_buf_size = size_cont.data_size();
+			size_type header_buf_size = size_cont.info_size();
+			size_type data_buf_size = size_cont.data_size();
 
-			if(data_buf_size > pak_type::limit_buf_size())
+			if(count_buf_size - header_buf_size != data_buf_size
+			   || precv_buf->max_size() < count_buf_size)
 			{
 				_s_recv_buf_queue.back(precv_buf);
 				boost::system::error_code err(boost::asio::error::message_size);
@@ -487,9 +504,15 @@ private:
 				return;
 			}
 
+#	if defined(_DEBUG)
+			try {
+#	endif // _DEBUG
 			precv_buf->resize(count_buf_size);
+#	if defined(_DEBUG)
+			} catch(...) { assert(false); }
+#	endif // _DEBUG
 
-			if(!data_buf_size || count_buf_size != precv_buf->size())
+			if(!(header_buf_size && data_buf_size && count_buf_size == precv_buf->size()))
 			{
 				_s_recv_buf_queue.back(precv_buf);
 				boost::system::error_code err(boost::asio::error::no_buffer_space);
@@ -568,8 +591,8 @@ private:
 			return;
 		}
 
-		std::size_t info_buf_size = size_cont.info_size();
-		std::size_t data_buf_size = size_cont.data_size();
+		size_type info_buf_size = size_cont.info_size();
+		size_type data_buf_size = size_cont.data_size();
 
 		if(need_bytes_trans != real_bytes_trans)
 		{

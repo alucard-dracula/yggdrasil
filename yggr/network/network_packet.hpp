@@ -60,7 +60,8 @@ namespace network
 template<typename Archive_Partner,
 			typename DataInfoDef,
 			typename NetInfo,
-			typename Size = ::yggr::u32,
+			typename Size = size_container<>::size_type,
+			Size LimSize = size_container<>::size_limit_type::value,
 			template<typename _DataInfoDef>
 				class DataInfo_Parser = ::yggr::network::support::network_data_info_parser,
 			template<typename _NetInfo>
@@ -97,7 +98,8 @@ public:
 
 	typedef buf_type data_container_type; // tasked use needed
 
-	typedef size_container<size_type> size_container_type;
+	typedef size_container<size_type, LimSize> size_container_type;
+	typedef typename size_container_type::size_limit_type packet_size_limit_type;
 
 public:
 	struct owner_info_getter
@@ -225,7 +227,7 @@ public:
 					const data_info_type& data_info,
 					u32 cal_t,
 					const buf_type& data_buf) // support to static_work_runner back
-		: base_type(data_info, data_buf), 
+		: base_type(data_info, data_buf),
 			_net_info(net_info)
 	{
 	}
@@ -264,6 +266,7 @@ public:
 						data_info_def_type,
 						net_info_type,
 						size_type,
+						LimSize,
 						DataInfo_Parser,
 						NetInfo_Parser,
 						Base_Packet
@@ -274,13 +277,14 @@ public:
 	}
 
 	template<typename Other_Archive_Partner>
-	network_packet(const 
+	network_packet(const
 					network_packet
 					<
 						Other_Archive_Partner,
 						data_info_def_type,
 						net_info_type,
 						size_type,
+						LimSize,
 						DataInfo_Parser,
 						NetInfo_Parser,
 						Base_Packet
@@ -314,24 +318,26 @@ public:
 								data_info_def_type,
 								net_info_type,
 								size_type,
+								LimSize,
 								DataInfo_Parser,
 								NetInfo_Parser,
 								Base_Packet
 							> BOOST_RV_REF_END right)
 	{
-		typedef 
+		typedef
 			network_packet
 			<
 				Other_Archive_Partner,
 				data_info_def_type,
 				net_info_type,
 				size_type,
+				LimSize,
 				DataInfo_Parser,
 				NetInfo_Parser,
 				Base_Packet
 			> other_type;
 		typedef typename other_type::base_type other_base_type;
-		
+
 		base_type& base = *this;
 
 		base = boost::move(static_cast<other_base_type&>(right));
@@ -340,13 +346,14 @@ public:
 	}
 
 	template<typename Other_Archive_Partner>
-	this_type& operator=(const 
+	this_type& operator=(const
 							network_packet
 							<
 								Other_Archive_Partner,
 								data_info_def_type,
 								net_info_type,
 								size_type,
+								LimSize,
 								DataInfo_Parser,
 								NetInfo_Parser,
 								Base_Packet
@@ -354,7 +361,7 @@ public:
 	{
 		base_type& base = *this;
 		base = ::yggr::to_ref_helper::to_base_cref(right);
-		base = right;
+
 		_net_info = right.net_info();
 		return *this;
 	}
@@ -376,13 +383,14 @@ public:
 
 	this_type& operator=(const this_type& right)
 	{
-		if(this == &right) 
+		if(this == &right)
 		{
 			return *this;
 		}
 
 		base_type& base = *this;
 		base = right;
+
 		_net_info = right._net_info;
 		return *this;
 	}
@@ -411,31 +419,39 @@ public:
 		_net_info.clear();
 	}
 
-	inline static size_type size_size(void)
+public:
+	inline bool effective(void) const
+	{
+		return
+			_net_info.size()
+			&& base_type::size()
+			&& _net_info.size() < packet_size_limit_type::value
+			&& base_type::size() < packet_size_limit_type::value
+			&& base_type::size() <= packet_size_limit_type::value - _net_info.size();
+	}
+
+public:
+	YGGR_STATIC_CONSTEXPR_OR_INLINE_STATIC size_type size_size(void)
 	{
 		return sizeof(size_type);
 	}
 
-	inline static size_type size_container_size(void)
+	YGGR_STATIC_CONSTEXPR_OR_INLINE_STATIC size_type size_container_size(void)
 	{
 		return size_container_type::size();
 	}
 
-	inline size_type net_info_size(void) const
-	{
-		return _net_info.buf_size();
-	}
-
-	inline static size_type buf_size(void)
+	YGGR_STATIC_CONSTEXPR_OR_INLINE_STATIC size_type buf_size(void)
 	{
 		return 0;
 	}
 
-	inline static size_type limit_buf_size(void)
+	YGGR_STATIC_CONSTEXPR_OR_INLINE_STATIC size_type limit_buf_size(void)
 	{
-		return mplex::numeric_limits<size_type>::max_type::value;
+		return packet_size_limit_type::value;
 	}
 
+public:
 	inline net_info_type& net_info(void)
 	{
 		return _net_info;
@@ -461,6 +477,11 @@ public:
 		return _net_info.owner_id();
 	}
 
+	inline size_type net_info_size(void) const
+	{
+		return this_type::effective()? _net_info.buf_size() : 0;
+	}
+
 	inline u8* net_info_buf(void)
 	{
 		return _net_info.buf();
@@ -473,7 +494,7 @@ public:
 
 	inline size_type data_size(void) const
 	{
-		return static_cast<size_type>(base_type::size());
+		return this_type::effective()?  static_cast<size_type>(base_type::size()) : 0;
 	}
 
 	inline u8* data_buf(void)
@@ -505,7 +526,22 @@ public:
 
 	inline size_type size(void) const
 	{
-		return _net_info.size() + base_type::size();
+		return this_type::effective()? _net_info.buf_size() + base_type::size() : 0;
+	}
+
+	inline bool empty(void) const
+	{
+		return !this_type::size();
+	}
+
+	inline bool empty_net_info(void) const
+	{
+		return !this_type::net_info_size();
+	}
+
+	inline bool empty_data(void) const
+	{
+		return !this_type::data_size();
 	}
 
 public:
@@ -586,6 +622,7 @@ public:
 						data_info_def_type,
 						net_info_type,
 						size_type,
+						LimSize,
 						DataInfo_Parser,
 						NetInfo_Parser,
 						Base_Packet
@@ -596,13 +633,14 @@ public:
 	}
 
 	template<typename Other_Archive_Partner>
-	void assign(const 
+	void assign(const
 					network_packet
 					<
 						Other_Archive_Partner,
 						data_info_def_type,
 						net_info_type,
 						size_type,
+						LimSize,
 						DataInfo_Parser,
 						NetInfo_Parser,
 						Base_Packet
@@ -635,12 +673,6 @@ private:
 } // namespace network
 } // namespace yggr
 
-#ifndef YGGR_NO_CXX11_VARIADIC_MACROS
-#	define _YGGR_PP_CONCAT_PARAMS() YGGR_PP_CONCAT(DataInfo_Parser, NetInfo_Parser, Base_Packet)
-#else
-#	define _YGGR_PP_CONCAR_ARGS DataInfo_Parser YGGR_PP_SYMBOL_COMMA() NetInfo_Parser YGGR_PP_SYMBOL_COMMA() Base_Packet
-#	define _YGGR_PP_CONCAT_PARAMS() YGGR_PP_CONCAT(_YGGR_PP_CONCAR_ARGS)
-#endif // YGGR_NO_CXX11_VARIADIC_MACROS
 
 namespace yggr
 {
@@ -649,21 +681,20 @@ namespace network
 namespace swap_support
 {
 
-template<YGGR_PP_TEMPLATE_PARAMS_TYPES( 4, typename T ), 
-			template<YGGR_PP_TEMPLATE_PARAMS_TYPES(1, typename _T1)> class DataInfo_Parser, 
-			template<YGGR_PP_TEMPLATE_PARAMS_TYPES(1, typename _T2)> class NetInfo_Parser, 
-			template<YGGR_PP_TEMPLATE_PARAMS_TYPES(2, typename _T3), 
-                        template<YGGR_PP_TEMPLATE_PARAMS_TYPES(1, typename _T33)> class _DataInfo_Parser> 
-                            class Base_Packet > inline 
-void swap(YGGR_PP_TEMPLATE_TYPE2(network_packet, 
-									YGGR_PP_TEMPLATE_PARAMS_TYPES(4, T), 
-									_YGGR_PP_CONCAT_PARAMS())& l, 
-			YGGR_PP_TEMPLATE_TYPE2(network_packet, 
-									YGGR_PP_TEMPLATE_PARAMS_TYPES(4, T), 
-									_YGGR_PP_CONCAT_PARAMS())& r) 
-{ 
+
+template< template<typename _DataInfoDef> class DataInfo_Parser,
+			template<typename _NetInfo> class NetInfo_Parser,
+			template<typename _Archive_Partner, typename _DataInfoDef,
+				template<typename __DataInfoDef> class _DataInfo_Parser > class Base_Packet,
+			typename Archive_Partner, typename DataInfoDef, typename NetInfo, typename Size, Size LimSize> inline
+void swap(network_packet<Archive_Partner, DataInfoDef, NetInfo, Size, LimSize,
+							DataInfo_Parser, NetInfo_Parser, Base_Packet >& l,
+		  network_packet<Archive_Partner, DataInfoDef, NetInfo, Size, LimSize,
+							DataInfo_Parser, NetInfo_Parser, Base_Packet >& r)
+{
 	l.swap(r);
 }
+
 
 } // namespace swap_support
 
@@ -671,12 +702,6 @@ using swap_support::swap;
 
 } // namespace network
 } // namespace yggr
-
-#undef _YGGR_PP_CONCAT_PARAMS
-
-#ifdef YGGR_NO_CXX11_VARIADIC_MACROS
-#	undef _YGGR_PP_CONCAT_ARGS
-#endif // YGGR_NO_CXX11_VARIADIC_MACROS
 
 namespace std
 {
@@ -705,6 +730,7 @@ template
 	typename DataInfoDef,
 	typename NetInfo,
 	typename Size,
+	Size LimSize,
 	template<typename _DataInfoDef> class DataInfo_Parser,
 	template<typename _NetInfo> class NetInfo_Parser,
 	template<typename _Archive_Partner, typename _DataInfoDef,
@@ -718,19 +744,21 @@ struct task_real_data_getter
 				DataInfoDef,
 				NetInfo,
 				Size,
+				LimSize,
 				DataInfo_Parser,
 				NetInfo_Parser,
 				Base_Packet
 			>
 		>
 {
-	typedef 
+	typedef
 		network::network_packet
 		<
 			Archive_Partner,
 			DataInfoDef,
 			NetInfo,
 			Size,
+			LimSize,
 			DataInfo_Parser,
 			NetInfo_Parser,
 			Base_Packet

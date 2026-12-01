@@ -252,6 +252,7 @@ ln -s /usr/local/lib64/mongo_crypt/mongo_crypt_v1.so mongo_crypt_v1.so
 ../Release-x64/gcc15/math_division_ex_test --batch-test
 ../Release-x64/gcc15/math_elo_rating_test --batch-test
 ../Release-x64/gcc15/math_factorial_test --batch-test
+../Release-x64/gcc15/math_failed_rational_test --batch-test
 ../Release-x64/gcc15/math_fast_sqrt_check --batch-test
 ../Release-x64/gcc15/math_gcd_lcm_test --batch-test
 ../Release-x64/gcc15/math_math_some_test --batch-test

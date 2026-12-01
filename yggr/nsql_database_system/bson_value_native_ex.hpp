@@ -984,7 +984,7 @@ public:
 		conv_opts_string_type str_opts((charset::string_charset_helper_data(r_opts)));
 
 		char options_buffer[bson_regex_native_ex::E_BSON_REGEX_OPTIONS_STRING_BUFFER_SIZE] = {0};
-		//std::size_t opts_size = bson_regex_native_ex::s_bson_regex_options_sorted(options_buffer, str_opts.data(), str_opts.size());
+
 		bson_regex_native_ex::s_bson_regex_options_sorted(options_buffer, str_opts.data(), str_opts.size());
 
 		return

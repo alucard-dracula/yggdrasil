@@ -247,6 +247,7 @@ subdirs := \
 	$(LOCAL_PATH)/../test/Android_math_division_ex_test.mk \
 	$(LOCAL_PATH)/../test/Android_math_elo_rating_test.mk \
 	$(LOCAL_PATH)/../test/Android_math_factorial_test.mk \
+	$(LOCAL_PATH)/../test/Android_math_failed_rational_test.mk \
 	$(LOCAL_PATH)/../test/Android_math_fast_sqrt_check.mk \
 	$(LOCAL_PATH)/../test/Android_math_gcd_lcm_test.mk \
 	$(LOCAL_PATH)/../test/Android_math_math_some_test.mk \

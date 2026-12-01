@@ -237,6 +237,7 @@ source begin_test_env_android_termux.sh
 ./math_division_ex_test --batch-test
 ./math_elo_rating_test --batch-test
 ./math_factorial_test --batch-test
+./math_failed_rational_test --batch-test
 ./math_fast_sqrt_check --batch-test
 ./math_gcd_lcm_test --batch-test
 ./math_math_some_test --batch-test

@@ -109,6 +109,9 @@ private:
 	
 	YGGR_PP_FRIEND_TYPENAME(out_queue_type);
 
+	template<typename T1, typename T2, typename T3>
+	friend class packets_support::detail::opacket_container;
+
 protected:
 
 	explicit udp_async_strand_io(link_init_type& link_init)
@@ -170,7 +173,10 @@ protected:
 	template<typename Pak, typename Handler> inline
 	void send_packet(Pak& pak, const Handler& handler)
 	{
-		_out_queue.send_packet(*this, pak, handler);
+		if(pak.size())
+		{
+			_out_queue.send_packet(*this, pak, handler);
+		}
 	}
 
 	inline void next_send(void)
@@ -186,16 +192,20 @@ protected:
 	inline void close(void)
 	{
 		_out_queue.clear();
-		//linker_type::close(); //udp don't use this
+		//linker_type::close(); //udp not need use this
 	}
 
 private:
-
 	template<typename Pak, typename Handler>
 	void exec_send_packet(Pak& pak, const Handler& handler)
 	{
 		typedef ::yggr::vector<data_buf_type> data_bufs_type;
 		typedef ::yggr::vector<boost::asio::const_buffer> bufs_type;
+
+		if(!pak.size())
+		{
+			return;
+		}
 
 		send_wrap_type wrap(pak);
 		size_type isize = wrap.count();

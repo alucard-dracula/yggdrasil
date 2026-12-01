@@ -143,7 +143,9 @@ void mongodb_installer::create_openssl_context(void)
 {
 	SSL_library_init();
 	SSL_load_error_strings();
+#if (OPENSSL_VERSION_MAJOR < 3)
 	ERR_load_BIO_strings();
+#endif //  (OPENSSL_VERSION_MAJOR < 3)
 	OpenSSL_add_all_algorithms();
 }
 
@@ -162,10 +164,14 @@ void mongodb_installer::destroy_openssl_context(void)
 
 	// if you thread foo call openssl cxt series function, 
 	// the befor end must call this twice foo
+	
 	ERR_free_strings();
 	ERR_clear_error();
+	
+#if (OPENSSL_VERSION_MAJOR < 4)
 	ERR_remove_state(0);
 	ERR_remove_thread_state(0);
+#endif // (OPENSSL_VERSION_MAJOR < 4)
 
 	CRYPTO_cleanup_all_ex_data();
 }
@@ -175,8 +181,10 @@ void mongodb_installer::clear_openssl_error(void)
 {
 	ERR_free_strings();
 	ERR_clear_error();
+#if (OPENSSL_VERSION_MAJOR < 4)
 	ERR_remove_state(0);
 	ERR_remove_thread_state(0);
+#endif // (OPENSSL_VERSION_MAJOR < 4)
 }
 
 #endif // MONGOC_ENABLE_SSL

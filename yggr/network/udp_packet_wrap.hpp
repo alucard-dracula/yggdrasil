@@ -906,7 +906,7 @@ private:
 		}
 
 		_now_count = _count;
-		_type = udp_packet_type::E_static;
+		_type = udp_packet_type::E_static; 
 		_bcompleted = true;
 	}
 
@@ -917,6 +917,14 @@ private:
 		typedef typename packet_type::size_container_type size_container_type;
 		typedef typename packet_type::net_info_type net_info_type;
 
+		size_type pak_size = pak.size();
+
+		if(!pak_size)
+		{
+			this_type::clear();
+			return;
+		}
+
 		if(_id)
 		{
 			this_type::clear();
@@ -925,10 +933,19 @@ private:
 		_id = id;
 
 		size_container_type size_cont(pak.net_info_size(), pak.data_size());
+
+		size_type size_cont_count_size = size_cont.count_size();
+
+		if(pak_size != size_cont_count_size)
+		{
+			this_type::clear();
+			return; 
+		}
+
 		size_type size_size = size_cont.size();
 		size_type info_size = size_cont.info_size();
 		size_type data_size = size_cont.data_size();
-		size_type count_size = size_size + size_cont.count_size();
+		size_type count_size = size_size + size_cont_count_size;
 
 		size_container_type bufed_size_cont(yggr::network::hton(size_cont));
 		const net_info_type& bufed_info = pak.net_info();
@@ -1110,7 +1127,10 @@ private:
 								&tmp_buf[0],
 								(&tmp_buf[0]) + size_cont_type::size() ) ) );
 
-		if(!size_cont.effective() || tmp_buf.size() <  size_cont_type::size() + size_cont.count_size())
+		size_type size_cont_size = size_cont.size();
+		size_type size_cont_count_size = size_cont.count_size();
+
+		if(!size_cont_size || tmp_buf.size() <  size_cont_type::size() + size_cont_count_size)
 		{
 			return;
 		}
@@ -1120,7 +1140,7 @@ private:
 
 		pak_type tmp_pak(net_info,
 							(&tmp_buf[size_cont_type::size()]) + size_cont.info_size(),
-							(&tmp_buf[size_cont_type::size()]) + size_cont.count_size() );
+							(&tmp_buf[size_cont_type::size()]) + size_cont_count_size );
 		pak.swap(tmp_pak);
 	}
 
@@ -1157,37 +1177,6 @@ private:
 };
 
 // non-member function
-
-//template<typename Buffer, typename Verify> inline
-//udp_packet_wrap<Buffer, Verify>&
-//	operator<<(udp_packet_wrap<Buffer, Verify>& upw,
-//				BOOST_RV_REF_BEG
-//					typename
-//						udp_packet_wrap
-//						<
-//							Buffer,
-//							Verify
-//						>::data_buf_type
-//				BOOST_RV_REF_END buf)
-//{
-//	upw.collect(boost::move(buf));
-//	return upw;
-//}
-//
-//template<typename Buffer, typename Verify> inline
-//udp_packet_wrap<Buffer, Verify>&
-//	operator<<(udp_packet_wrap<Buffer, Verify>& upw,
-//				const
-//					typename
-//						udp_packet_wrap
-//						<
-//							Buffer,
-//							Verify
-//						>::data_buf_type& buf)
-//{
-//	upw.collect(buf);
-//	return upw;
-//}
 
 template<typename Buffer, typename Verify> inline
 udp_packet_wrap<Buffer, Verify>&

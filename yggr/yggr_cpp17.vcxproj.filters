@@ -4680,9 +4680,6 @@
     <ClInclude Include="network\io\tcp_async_strand_io.hpp">
       <Filter>Header Files\network\io</Filter>
     </ClInclude>
-    <ClInclude Include="network\io\tcp_sync_io.hpp">
-      <Filter>Header Files\network\io</Filter>
-    </ClInclude>
     <ClInclude Include="network\io\udp_async_strand_io.hpp">
       <Filter>Header Files\network\io</Filter>
     </ClInclude>
@@ -8597,6 +8594,15 @@
     </ClInclude>
     <ClInclude Include="packet\detail\packet_info_vtpl.hpp">
       <Filter>Header Files\packet\detail</Filter>
+    </ClInclude>
+    <ClInclude Include="math\rational.hpp">
+      <Filter>Header Files\math</Filter>
+    </ClInclude>
+    <ClInclude Include="utility\static_reference.hpp">
+      <Filter>Header Files\utility</Filter>
+    </ClInclude>
+    <ClInclude Include="utility\failed_reference.hpp">
+      <Filter>Header Files\utility</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

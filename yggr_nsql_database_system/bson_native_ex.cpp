@@ -1345,7 +1345,6 @@ bool bson_native_ex::s_bson_save_value_of_iter(bson_t* pbs, const bson_iter_t* v
 		return this_type::s_bson_save_value_of_root_iter(pbs, val);
 	}
 
-	//std::size_t val_t_byte_size = 1;
 	std::size_t data_byte_size = val->next_off - val->d1;
 
 	u8 type = *(val->raw + val->type);

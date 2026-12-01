@@ -1056,6 +1056,7 @@
 		<Unit filename="math/operator_dot.hpp"/>
 		<Unit filename="math/pascals_triangle.hpp"/>
 		<Unit filename="math/range_value.hpp"/>
+		<Unit filename="math/rational.hpp"/>
 		<Unit filename="math/sign.hpp"/>
 		<Unit filename="math/sqrt.hpp"/>
 		<Unit filename="math/vector2d.hpp"/>
@@ -1126,7 +1127,6 @@
 		<Unit filename="network/hn_conv.hpp"/>
 		<Unit filename="network/io/io_error_def.hpp"/>
 		<Unit filename="network/io/tcp_async_strand_io.hpp"/>
-		<Unit filename="network/io/tcp_sync_io.hpp"/>
 		<Unit filename="network/io/udp_async_strand_io.hpp"/>
 		<Unit filename="network/io_service_pool.hpp"/>
 		<Unit filename="network/network_config/network_balance_tcp_config.hpp"/>
@@ -2735,6 +2735,7 @@
 		<Unit filename="utility/cast_pointer_to_int.hpp"/>
 		<Unit filename="utility/copy_or_move_or_swap.hpp"/>
 		<Unit filename="utility/default_value_comparer.hpp"/>
+		<Unit filename="utility/failed_reference.hpp"/>
 		<Unit filename="utility/filler_t.hpp"/>
 		<Unit filename="utility/floating_native_cast.hpp"/>
 		<Unit filename="utility/get_element.hpp"/>
@@ -2746,6 +2747,7 @@
 		<Unit filename="utility/pair_compare.hpp"/>
 		<Unit filename="utility/pass.hpp"/>
 		<Unit filename="utility/sao_buffer.hpp"/>
+		<Unit filename="utility/static_reference.hpp"/>
 		<Unit filename="utility/swap.hpp"/>
 		<Unit filename="utility/to_pointer.hpp"/>
 		<Unit filename="utility/to_ref_helper.hpp"/>

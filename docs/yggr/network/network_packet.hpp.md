@@ -1,73 +1,106 @@
 # network_packet.hpp 文档
 
-## 概述
-- 文件： [yggr/network/network_packet.hpp](yggr/network/network_packet.hpp#L1-L761)
-- 描述：`network_packet` 是基于 `basic_network_packet` 的模板化封装，结合网络所属者信息（`NetInfo`）、数据描述（`DataInfoDef`）与数据包缓冲管理，提供序列化/反序列化、字节序处理、时间检查与与任务中心互操作的功能。该类型可作为任务/消息在网络与任务中心间传递的载体。
+## 文件简介
+
+`network_packet.hpp` 定义 `yggr::network::network_packet`，这是一个基于 `basic_network_packet` 的动态网络包类型。它组合了网络/所有者信息与数据包元信息及负载缓冲区，并提供序列化接口、数据访问、有效性检查和任务中心互操作支持。
+
+## 依赖
+
+- `<yggr/network/basic_network_packet.hpp>`
+- `<yggr/network/size_container.hpp>`
+- `<yggr/network/support/data_info_parser.hpp>`
+- `<yggr/task_center/support/task_owner_info_parser.hpp>`
+- Boost.Asio、Boost.Move、Boost.TypeTraits 及相关 Yggdrasil 工具头文件
 
 ## 模板参数
-- `Archive_Partner`：序列化/反序列化策略/伙伴类型。
-- `DataInfoDef`：数据描述定义类型（数据 ID、版本等）。
-- `NetInfo`：网络所属者信息类型（例如 `network_info<ID>`）。
-- `Size`：用于表示数据长度的无符号整型（默认为 `u32`）。必须为无符号整数类型。
-- `DataInfo_Parser`：解析 `DataInfoDef` 的解析器模板，默认 `network_data_info_parser`。
-- `NetInfo_Parser`：解析 `NetInfo` 的解析器模板，默认 `task_owner_info_parser`。
-- `Base_Packet`：底层包类型模板（默认为 `basic_network_packet`）。
 
-## 主要类型别名
-- `packet_tag_type`：`tag_pak_dynamic`（表示动态包标签）。
-- `buf_type`, `data_info_type`, `data_id_type`, `data_ver_type`：继承自 `base_type`。
-- `net_info_type` / `owner_info_type`：`NetInfo`。
-- `owner_id_type`：由 `NetInfo_Parser` 定义的 owner id 类型。
-- `size_container_type`：`size_container<size_type>`，用于处理长度字段。
-
-## 构造与赋值
-- 多种构造函数支持：
-  - 空构造、使用 `NetInfo` 构造、带上数据对象或数据缓冲的多种组合。
-  - 支持从其它 `network_packet<Other_Archive_Partner,...>` 的移动与拷贝构造/赋值。
-- `assign(...)` 系列函数用于批量设置 `net_info` 与数据缓冲或从另一个包赋值。
-- 支持移动语义（BOOST 移动宏）与拷贝语义。
-
-## 数据访问与查询
-- `net_info()` / `owner_info()`：访问 `NetInfo`。
-- `owner_id()`：返回 `owner_id_type`，从 `NetInfo` 获取。
-- `net_info_buf()` / `net_info_size()`：访问底层 `NetInfo` 的字节缓冲与大小。
-- `data_size()`：数据负载大小（来自 `base_type::size()`）。
-- `data_buf()`：获取数据部分字节缓冲指针。
-- `size()`：返回总项数（`_net_info.size() + base_type::size()`）。
-
-## 时间与有效性
-- `time_alive(tm_step)`：通过 `_net_info.time_alive()` 判断时间是否在阈值内。
-- `update_time()` / `update_time(tm)`：更新 `NetInfo` 的时间字段。
-
-## 数据与缓冲管理
-- `clear()`：清除数据与 `NetInfo`。
-- `swap()`：支持与其它 `network_packet` 交换（也在 `swap_support` 中引入 ADL 支持）。
-- 静态信息函数：`size_size()`, `size_container_size()`, `limit_buf_size()` 等提供和大小字段相关的常量或查询。
-
-## 发送/任务中心 支持
-- 通过 `owner_info` / `owner_id` / `data_info` 等 getter 类型（嵌套 struct）方便传递给函数式工具或任务中心。
-- 在 `yggr::task_center::support::task_real_data_getter` 特化中，`network_packet` 被视为任务的真实数据类型，getter 返回对包本身的地址，以便任务中心直接使用包作为任务体。
-
-## 互操作性
-- 提供与 `std::swap` / `boost::swap` 的 ADL 支持（`swap_support::swap` 导入到 `std`/`boost` 命名空间）。
-- 对 `network_packet` 的 `std::hash` / `boost::hash` 暂未直接实现，但可通过 `data_info`/`net_info` 的字段自定义哈希。
-
-## 注意事项
-- `Size` 必须为无符号整数类型（通过 BOOST_MPL_ASSERT 强制检查）。
-- `NetInfo` 与相关解析器需提供所需接口（例如 `buf()`, `buf_size()`, `owner_id()` 等）。
-- 使用移动/拷贝构造与赋值时注意底层 `base_type` 的移动语义与 `NetInfo` 的移动语义。
-
-## 示例
 ```cpp
-using pkt_t = yggr::network::network_packet<ArchivePartner, DataInfoDef, network_info<u32>>;
-pkt_t pkt(net_info);
-pkt.save(my_obj); // 保存序列化对象到数据缓冲
-
-send(network_socket, pkt.net_info_buf(), pkt.net_info_size());
-send(network_socket, pkt.data_buf(), pkt.data_size());
+template<
+    typename Archive_Partner,
+    typename DataInfoDef,
+    typename NetInfo,
+    typename Size = size_container<>::size_type,
+    Size LimSize = size_container<>::size_limit_type::value,
+    template<typename> class DataInfo_Parser =
+        yggr::network::support::network_data_info_parser,
+    template<typename> class NetInfo_Parser =
+        yggr::task_center::support::task_owner_info_parser,
+    template<typename, typename, template<typename> class>
+        class Base_Packet = basic_network_packet
+>
+class network_packet;
 ```
 
-## 参考
-- 源码： [yggr/network/network_packet.hpp](yggr/network/network_packet.hpp#L1-L761)
+- `Archive_Partner`：底层网络归档伙伴类型，由基类检查其网络归档模式。
+- `DataInfoDef`：数据包元信息定义。
+- `NetInfo`：网络或所有者信息类型，须提供本类使用的缓冲区、所有者 ID 和时间相关接口。
+- `Size`：包大小类型，必须是无符号整数。
+- `LimSize`：包大小上限，默认取自 `size_container`。
+- `DataInfo_Parser`：解析 `DataInfoDef` 的解析器模板。
+- `NetInfo_Parser`：解析 `NetInfo` 的解析器模板，用于取得所有者 ID 类型。
+- `Base_Packet`：底层数据包模板，默认是 `basic_network_packet`。
 
----
+## 主要类型
+
+- `packet_tag_type`：`tag_pak_dynamic`。
+- `base_type`：由归档伙伴、数据元信息定义及解析器实例化的底层包类型。
+- `buf_type`：底层包的字节缓冲区类型。
+- `data_info_type`、`data_id_type`、`data_ver_type`：从底层包继承的数据元信息类型及其 ID、版本类型。
+- `net_info_type` / `owner_info_type`：均为 `NetInfo`。
+- `net_info_parser_type`、`owner_id_type`：所有者信息解析器及其 ID 类型。
+- `size_container_type`、`packet_size_limit_type`：包长度字段及其限制类型。
+
+## 构造、赋值与数据设置
+
+构造函数支持：
+
+- 默认构造或仅提供 `NetInfo`。
+- 提供 `NetInfo` 和待序列化对象；此形式会调用继承的 `save()`。
+- 通过迭代器范围或字节缓冲区构造负载。
+- 提供 `NetInfo`、数据元信息、`u32` 参数和负载缓冲区。
+- 以字节缓冲区表示网络信息及负载，或从其他 `Archive_Partner` 实例化的 `network_packet` 拷贝/移动构造。
+
+`assign(...)` 提供相应的数据替换形式，包括设置网络信息和负载、通过迭代器范围赋值，以及从兼容的包类型赋值。包还支持拷贝、移动、`swap()` 和 `clear()`。
+
+## 访问器与查询
+
+- `net_info()`、`owner_info()`：以可变或常量引用访问网络/所有者信息。
+- `owner_id()`：从 `NetInfo` 取得所有者 ID。
+- `data_info()`、`data_id()`、`data_ver()`：访问数据元信息及其 ID、版本（后两者由基类提供）。
+- `net_info_buf()`、`data_buf()`：取得网络信息缓冲区和负载缓冲区指针。
+- `net_info_size()`、`data_size()`：分别取得网络信息缓冲区和负载大小；包无效时返回 `0`。
+- `size()`：包有效时返回 `_net_info.buf_size() + base_type::size()`，否则返回 `0`。
+- `empty()`、`empty_net_info()`、`empty_data()`：分别检查总包、网络信息部分和负载是否为空。
+- `time_alive(step)`、`update_time()`、`update_time(time)`：将时间操作转发给 `NetInfo`。
+
+静态大小接口包括 `size_size()`（`Size` 的字节数）、`size_container_size()`（长度容器字段大小）、`buf_size()`（返回 `0`）和 `limit_buf_size()`（包大小上限）。
+
+## 有效性与大小限制
+
+`effective()` 要求网络信息和负载的 `size()` 均非零；二者各自大小都必须小于 `LimSize`，并且负载大小不能超过 `LimSize - 网络信息大小`。不满足条件时，`size()`、`net_info_size()` 和 `data_size()` 返回 `0`。`data_buf()` 与 `net_info_buf()` 本身仍直接转发底层缓冲区指针。
+
+## 序列化接口
+
+类通过 `using` 声明公开基类的 `save()`、`load()`、`compatibility_save()` 和 `cypher()`。基类负责数据序列化及数据元信息处理；本类额外承载网络/所有者信息。
+
+```cpp
+using packet_type =
+    yggr::network::network_packet<ArchivePartner, DataInfoDef, NetInfo>;
+
+packet_type packet(net_info);
+packet.save(payload);
+```
+
+`ArchivePartner`、`DataInfoDef`、`NetInfo` 和 `payload` 需替换为项目中的具体类型和值。
+
+## 任务中心与交换支持
+
+- 嵌套的 `owner_info_getter`、`owner_id_getter`、`data_info_getter`、`data_id_getter` 和 `data_ver_getter` 提供对应信息的取值器。
+- `task_real_data_getter` 针对 `network_packet` 特化，将包本身作为真实任务数据返回。
+- `swap_support::swap` 转发到成员 `swap()`，并通过 `yggr::network`、`std` 和 `boost` 命名空间提供交换函数的可见性。
+
+## 注意事项
+
+- `Size` 需满足整数且无符号的编译期约束。
+- `NetInfo` 必须满足类中转发调用的接口要求；相关解析器还需提供其声明的类型和解析操作。
+- `effective()` 对网络信息大小和负载大小分别采用严格小于上限的检查，组合大小则允许等于上限。

@@ -47,6 +47,81 @@ namespace network
 namespace packets_support
 {
 
+namespace detail
+{
+
+template<typename Conn>
+class base_opacket_container
+{
+public:
+	typedef Conn conn_type;
+
+private:
+	typedef base_opacket_container this_type;
+
+public:
+	virtual ~base_opacket_container(void)
+	{
+	}
+
+public:
+	virtual bool empty(void) const = 0;
+	virtual void send_packet(conn_type& conn) const = 0;
+};
+
+template<typename Conn, typename Pak, typename Handler>
+class opacket_container
+	: public base_opacket_container<Conn>
+{
+public:
+	typedef Conn conn_type;
+	typedef Pak pak_type;
+	typedef Handler handler_type;
+
+private:
+	typedef base_opacket_container<conn_type> base_type;
+	typedef opacket_container this_type;
+	
+
+public:
+	opacket_container(pak_type& pak, const handler_type& handler)
+		: _pak(boost::move(pak)), _handler(handler)
+	{
+	}
+
+	virtual ~opacket_container(void) YGGR_OVERRIDE
+	{
+	}
+
+public:
+	virtual bool empty(void) const YGGR_OVERRIDE
+	{
+		return _pak.empty();
+	}
+
+	virtual void send_packet(conn_type& conn) const YGGR_OVERRIDE
+	{
+		conn.exec_send_packet(_pak, _handler);
+	}
+
+public:
+	inline pak_type& packet(void) const
+	{
+		return _pak;
+	}
+
+	inline const handler_type& handler(void) const
+	{
+		return _handler;
+	}
+
+private:
+	mutable pak_type _pak;
+	handler_type _handler;
+};
+
+} // namespace detail
+
 template<typename Conn>
 class opackets_queue
 	: private nonable::noncopyable,
@@ -57,62 +132,8 @@ public:
 	typedef boost::atomic<bool> gate_type;
 
 private:
-	class base_opacket_container
-	{
-	private:
-		typedef base_opacket_container this_type;
-
-	public:
-		virtual ~base_opacket_container(void)
-		{
-		}
-
-	public:
-		virtual bool empty(void) const = 0;
-		virtual void send_packet(conn_type& conn) const = 0;
-
-	};
-
-	template<typename Pak, typename Handler>
-	class opacket_container
-		: public base_opacket_container
-	{
-	public:
-		typedef Pak pak_type;
-		typedef Handler handler_type;
-
-	private:
-		typedef base_opacket_container base_type;
-		typedef opacket_container this_type;
-	
-
-	public:
-		opacket_container(pak_type& pak, const handler_type& handler)
-			: _pak(boost::move(pak)), _handler(handler)
-		{
-		}
-
-		virtual ~opacket_container(void) YGGR_OVERRIDE
-		{
-		}
-
-	public:
-		virtual bool empty(void) const YGGR_OVERRIDE
-		{
-			return _pak.empty();
-		}
-
-		virtual void send_packet(conn_type& conn) const YGGR_OVERRIDE
-		{
-			conn.exec_send_packet(_pak, _handler);
-		}
-
-	private:
-		mutable pak_type _pak;
-		handler_type _handler;
-	};
-
-	typedef shared_ptr<base_opacket_container> base_opacket_container_ptr_type;
+	typedef detail::base_opacket_container<conn_type> base_opacket_container_type;
+	typedef shared_ptr<base_opacket_container_type> base_opacket_container_ptr_type;
 	typedef safe_container::safe_deque<base_opacket_container_ptr_type> queue_type;
 
 private:
@@ -122,9 +143,8 @@ private:
 	typedef opackets_queue this_type;
 
 public:
-
 	opackets_queue(void)
-		:_gate(true)
+		: _gate(true)
 	{
 	}
 
@@ -136,18 +156,46 @@ public:
 	template<typename Pak, typename Handler> inline
 	void send_packet(conn_type& conn, Pak& pak, const Handler& handler)
 	{
+
 		typedef Handler handler_type;
 		typedef Pak pak_type;
-		typedef utility::args_holder_nv_ref_wrap<handler_type const> handler_holder_type;
+		typedef detail::opacket_container<conn_type, pak_type, handler_type> now_container_type;
 
-		handler_holder_type holder(handler);
+		if(!pak.size())
+		{
+			return;
+		}
 
-		if(_queue.using_handler(
-				boost::bind(
-					&this_type::prv_handler_send_packet<pak_type, handler_type>,
-					this, _1, boost::ref(pak), boost::cref<basic_args_holder_nv_type>(holder) ) ) )
+		bool bgate_now = true;
+		bool bgate_next = false;
+
+		//if(_gate.compare_exchange_strong(bgate_now, bgate_next))
+		if(_gate.compare_exchange_strong(bgate_now, bgate_next, boost::memory_order_acq_rel, boost::memory_order_relaxed))
 		{
 			conn.exec_send_packet(pak, handler);
+		}
+		else
+		{
+
+			base_opacket_container_ptr_type ppak_cont = 
+					construct_shared<base_opacket_container_type>(
+						yggr_nothrow_new now_container_type(pak, handler) ); // pak moved
+
+			if(ppak_cont
+			   && _queue.using_handler(
+					boost::bind(
+						&this_type::prv_handler_send_packet,
+						this, _1, ppak_cont) ) )
+			{
+#	if defined(_DEBUG)
+				now_container_type* ppak_cont_child = dynamic_cast<now_container_type*>(ppak_cont.get());
+#	else
+				now_container_type* ppak_cont_child = reinterpret_cast<now_container_type*>(ppak_cont.get());
+#	endif // _DEBUG
+				assert(ppak_cont_child);
+
+				conn.exec_send_packet(ppak_cont_child->packet(), ppak_cont_child->handler());
+			}
 		}
 	}
 
@@ -173,24 +221,8 @@ public:
 	}
 
 private: 
-	template<typename Pak, typename Handler> inline
-	bool prv_handler_send_packet(typename queue_type::base_type& base, 
-									Pak& pak, 
-									const basic_args_holder_nv_type& any_handler)
+	bool prv_handler_send_packet(typename queue_type::base_type& base, base_opacket_container_ptr_type pout_pak_cont)
 	{
-		typedef Handler handler_type;
-		typedef Pak pak_type;
-		typedef opacket_container<pak_type, handler_type> now_container_type;
-
-		const handler_type* phandler = 
-			utility::args_holder_ref_wrap_static_cast<handler_type const>(any_handler);
-		assert(phandler);
-
-		if(!phandler)
-		{
-			return false;
-		}
-
 		bool bgate_now = true;
 		bool bgate_next = false;
 
@@ -202,16 +234,12 @@ private:
 		}
 		else
 		{
-			base_opacket_container_ptr_type ptr = 
-				construct_shared<base_opacket_container>(
-					yggr_nothrow_new now_container_type(pak, *phandler) );
-
-			if(!ptr)
+			if(!pout_pak_cont)
 			{
 				return false;
 			}
 
-			base.push_back(ptr);
+			base.push_back(pout_pak_cont);
 			assert(!base.empty());
 			return false;
 		}
@@ -246,7 +274,6 @@ private:
 private:
 	gate_type _gate;
 	queue_type _queue;
-
 };
 
 } // namespace packets_support

@@ -394,9 +394,12 @@ public:
 	template<typename Key, typename Pak, typename Handler> inline
 	bool send_packet(const Key& key, Pak& pak, const Handler& handler)
 	{
-		session_mgr_ptr_type ptr = _session_mgr_wrap.get_shared_ptr();
+		session_mgr_ptr_type ptr;
 		
-		return ptr && ptr->send_packet(key, pak, handler);
+		return 
+			pak.size() 
+			&& (ptr = _session_mgr_wrap.get_shared_ptr()) 
+			&& ptr->send_packet(key, pak, handler);
 	}
 
 	template<typename Key, typename Pak> inline
@@ -404,7 +407,10 @@ public:
 	{
 		session_mgr_ptr_type ptr = _session_mgr_wrap.get_shared_ptr();
 		
-		return ptr && ptr->send_packet(key, pak);
+		return 
+			pak.size() 
+			&& (ptr = _session_mgr_wrap.get_shared_ptr()) 
+			&& ptr->send_packet(key, pak);
 	}
 
 	template<typename Key, typename Handler> inline

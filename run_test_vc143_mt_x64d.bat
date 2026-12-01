@@ -241,6 +241,7 @@ cp -fr ../Debug-MT-x64/vc143/yggr_lua_base_type.dll ./
 "../Debug-MT-x64/vc143/math_division_ex_test.exe" --batch-test
 "../Debug-MT-x64/vc143/math_elo_rating_test.exe" --batch-test
 "../Debug-MT-x64/vc143/math_factorial_test.exe" --batch-test
+"../Debug-MT-x64/vc143/math_failed_rational_test.exe" --batch-test
 "../Debug-MT-x64/vc143/math_fast_sqrt_check.exe" --batch-test
 "../Debug-MT-x64/vc143/math_gcd_lcm_test.exe" --batch-test
 "../Debug-MT-x64/vc143/math_math_some_test.exe" --batch-test
@@ -569,4 +570,4 @@ cp -fr ../Debug-MT-x64/vc143/yggr_lua_base_type.dll ./
 "../Debug-MT-x64/vc143/tuple_yggr_tuple_in_boost_fusion_test.exe" --batch-test
 "../Debug-MT-x64/vc143/type_traits_bits_bytes_to_types_test.exe" --batch-test
 "../Debug-MT-x64/vc143/type_traits_has_functional_member_t_test.exe" --batch-test
-"../Debug-MT-x64/vc143/type_traits_has_operator_function_test.exe"
+"../Debug-MT-x64/vc143/type_traits_has_operator_function_test.e

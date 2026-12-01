@@ -2410,7 +2410,6 @@ std::size_t append_mt_project_configurations_detail(ptree_type& ptree,
 		return 0;
 	}
 
-	//std::size_t need_fix_count = count_need_append_size(append);
 	std::size_t fix_count = 0;
 
 	for(assoc_iter_type i = iter_pair.first, isize = iter_pair.second; i != isize && fix_count != need_fix_count; ++i)
@@ -2540,7 +2539,6 @@ std::size_t append_mt_project_property_group_configuration(ptree_type& ptree,
 
 	std::pair<assoc_iter_type, assoc_iter_type> iter_pair = ptree.equal_range("PropertyGroup");
 
-	//std::size_t need_fix_count = count_need_append_size(append);
 	std::size_t fix_count = 0;
 
 	for(assoc_iter_type i = iter_pair.first, isize = iter_pair.second; i != isize && fix_count != need_fix_count; ++i)
@@ -2632,7 +2630,6 @@ std::size_t append_mt_project_property_group_nolable(ptree_type& ptree,
 
 	std::pair<assoc_iter_type, assoc_iter_type> iter_pair = ptree.equal_range("PropertyGroup");
 
-	//std::size_t need_fix_count = count_need_append_size(append);
 	std::size_t fix_count = 0;
 
 	string_type out_dir_base;
@@ -2759,7 +2756,6 @@ std::size_t append_mt_project_import_group_property_sheets(ptree_type& ptree,
 
 	std::pair<assoc_iter_type, assoc_iter_type> iter_pair = ptree.equal_range("ImportGroup");
 
-	//std::size_t need_fix_count = count_need_append_size(append);
 	std::size_t fix_count = 0;
 
 	for(assoc_iter_type i = iter_pair.first, isize = iter_pair.second; i != isize && fix_count != need_fix_count; ++i)
@@ -2856,7 +2852,6 @@ std::size_t append_mt_project_item_definition_group(ptree_type& ptree,
 
 	std::pair<assoc_iter_type, assoc_iter_type> iter_pair = ptree.equal_range("ItemDefinitionGroup");
 
-	//std::size_t need_fix_count = count_need_append_size(append);
 	std::size_t fix_count = 0;
 
 	for(assoc_iter_type i = iter_pair.first, isize = iter_pair.second; i != isize && fix_count != need_fix_count; ++i)

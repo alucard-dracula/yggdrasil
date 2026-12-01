@@ -257,6 +257,7 @@ cd ./test
 ../Release-x64/${var_clang_tag}/math_division_ex_test --batch-test
 ../Release-x64/${var_clang_tag}/math_elo_rating_test --batch-test
 ../Release-x64/${var_clang_tag}/math_factorial_test --batch-test
+../Release-x64/${var_clang_tag}/math_failed_rational_test --batch-test
 ../Release-x64/${var_clang_tag}/math_fast_sqrt_check --batch-test
 ../Release-x64/${var_clang_tag}/math_gcd_lcm_test --batch-test
 ../Release-x64/${var_clang_tag}/math_math_some_test --batch-test

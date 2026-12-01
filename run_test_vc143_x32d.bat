@@ -241,6 +241,7 @@ cp -fr ../Debug-Win32/vc143/yggr_lua_base_type.dll ./
 "../Debug-Win32/vc143/math_division_ex_test.exe" --batch-test
 "../Debug-Win32/vc143/math_elo_rating_test.exe" --batch-test
 "../Debug-Win32/vc143/math_factorial_test.exe" --batch-test
+"../Debug-Win32/vc143/math_failed_rational_test.exe" --batch-test
 "../Debug-Win32/vc143/math_fast_sqrt_check.exe" --batch-test
 "../Debug-Win32/vc143/math_gcd_lcm_test.exe" --batch-test
 "../Debug-Win32/vc143/math_math_some_test.exe" --batch-test

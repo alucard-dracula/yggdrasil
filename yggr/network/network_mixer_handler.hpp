@@ -762,8 +762,9 @@ struct network_mixer_handler_send_op
 		const next_op_type& next_op = static_cast<const next_op_type&>(*this);
 
 		return
-			handler_op_zwei(base_cont, key, pak, handler)
-			|| next_op(key, pak, handler, pval);
+			pak.size()
+			&& (handler_op_zwei(base_cont, key, pak, handler)
+				|| next_op(key, pak, handler, pval));
 	}
 
 	template<typename Key, typename Pak> inline
@@ -781,8 +782,9 @@ struct network_mixer_handler_send_op
 		const next_op_type& next_op = static_cast<const next_op_type&>(*this);
 
 		return
-			handler_op_eins(base_cont, key, pak)
-			|| next_op(key, pak, pval);
+			pak.size()
+			&& (handler_op_eins(base_cont, key, pak)
+				|| next_op(key, pak, pval));
 	}
 
 private:
@@ -818,6 +820,8 @@ private:
 		typedef Pak pak_type;
 		typedef Handler handler_type;
 
+		assert(pak.size());
+
 		for(base_cont_iter_type ni = base.begin(), nisize = base.end(); ni != nisize; ++ni)
 		{
 			if((*ni) && ((*ni)->template send_packet<key_type, pak_type>(key, pak, handler)))
@@ -833,6 +837,8 @@ private:
 	{
 		typedef Key key_type;
 		typedef Pak pak_type;
+
+		assert(pak.size());
 
 		for(base_cont_iter_type ni = base.begin(), nisize = base.end(); ni != nisize; ++ni)
 		{
@@ -1813,13 +1819,9 @@ public:
 
 		value_ptr_type pval = _value_wrap.get_shared_ptr();
 		assert(pval);
-		if(!pval)
-		{
-			return false;
-		}
 
 		op_type op;
-		return op(key, netinfo, data, handler, pval);
+		return pval && op(key, netinfo, data, handler, pval);
 	}
 
 	template<typename Key, typename Pak, typename Handler> inline
@@ -1834,13 +1836,9 @@ public:
 
 		value_ptr_type pval = _value_wrap.get_shared_ptr();
 		assert(pval);
-		if(!pval)
-		{
-			return false;
-		}
 
 		op_type op;
-		return op(key, pak, handler, pval);
+		return pak.size() && pval && op(key, pak, handler, pval);
 	}
 
 	template<typename Key, typename Pak> inline
@@ -1855,13 +1853,9 @@ public:
 
 		value_ptr_type pval = _value_wrap.get_shared_ptr();
 		assert(pval);
-		if(!pval)
-		{
-			return false;
-		}
 
 		op_type op;
-		return op(key, pak, pval);
+		return pak.size() && pval && op(key, pak, pval);
 	}
 
 public:
@@ -1877,13 +1871,13 @@ public:
 
 		value_ptr_type pval = _value_wrap.get_shared_ptr();
 		assert(pval);
-		if(!pval)
-		{
-			return false;
-		}
+		//if(!pval)
+		//{
+		//	return false;
+		//}
 
 		op_type op;
-		return op(key, handler, pval);
+		return pval && op(key, handler, pval);
 	}
 
 	template<typename Key, typename Handler> inline
@@ -1898,13 +1892,13 @@ public:
 
 		value_ptr_type pval = _value_wrap.get_shared_ptr();
 		assert(pval);
-		if(!pval)
-		{
-			return false;
-		}
+		//if(!pval)
+		//{
+		//	return false;
+		//}
 
 		op_type op;
-		return op(key, handler, pval);
+		return pval && op(key, handler, pval);
 	}
 
 public:

@@ -241,6 +241,7 @@
 		<Project filename="test/math_division_ex_test_linux_cpp17.cbp"/>
 		<Project filename="test/math_elo_rating_test_linux_cpp17.cbp"/>
 		<Project filename="test/math_factorial_test_linux_cpp17.cbp"/>
+		<Project filename="test/math_failed_rational_test_linux_cpp17.cbp"/>
 		<Project filename="test/math_fast_sqrt_check_linux_cpp17.cbp"/>
 		<Project filename="test/math_gcd_lcm_test_linux_cpp17.cbp"/>
 		<Project filename="test/math_math_some_test_linux_cpp17.cbp"/>

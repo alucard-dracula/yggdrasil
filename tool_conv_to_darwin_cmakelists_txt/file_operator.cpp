@@ -158,7 +158,6 @@ bool check_file_ext(const fsys_path_type& fpath, const yggr::string& str_ext)
 
 bool copy_file(const yggr::utf8_string& src, const yggr::utf8_string& dst)
 {
-	//std::size_t write_byte_size = 0;
 	try
 	{
 		return

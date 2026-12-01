@@ -90,10 +90,7 @@ public:
 	{
 		checker_type chker;
 		net_entity_ptr_type ptr(getter_type::get_ins());
-		return
-			ptr
-			&& chker(ptr, key, netinfo, data, handler)
-			&& ptr->send_packet(key, netinfo, data, handler);
+		return ptr && chker(ptr, key, netinfo, data, handler) && ptr->send_packet(key, netinfo, data, handler);
 	}
 
 	template<typename Key, typename Pak, typename Handler> inline
@@ -101,10 +98,7 @@ public:
 	{
 		checker_type chker;
 		net_entity_ptr_type ptr(getter_type::get_ins());
-		return
-			ptr
-			&& chker(ptr, key, pak, handler)
-			&& ptr->send_packet(key, pak, handler);
+		return pak.size() && ptr && chker(ptr, key, pak, handler) && ptr->send_packet(key, pak, handler);
 	}
 
 	template<typename Key, typename Pak> inline
@@ -113,10 +107,7 @@ public:
 		checker_type chker;
 		net_entity_ptr_type ptr(getter_type::get_ins());
 
-		return
-			ptr
-			&& chker(ptr, key, pak)
-			&& ptr->send_packet(key, pak);
+		return pak.size() && ptr && chker(ptr, key, pak) && ptr->send_packet(key, pak);
 	}
 
 	inline static void non_handler_send(const boost::system::error_code&) {}

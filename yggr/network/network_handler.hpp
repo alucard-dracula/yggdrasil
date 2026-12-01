@@ -262,13 +262,13 @@ public:
 	template<typename Key, typename Pak, typename Handler> inline 
 	bool send_packet(const Key& key, Pak& pak, const Handler& handler)
 	{
-		return _op_handler.send_packet(key, pak, handler);
+		return pak.size() && _op_handler.send_packet(key, pak, handler);
 	}
 
 	template<typename Key, typename Pak> inline
 	bool send_packet(const Key& key, Pak& pak)
 	{
-		return _op_handler.send_packet(key, pak);
+		return pak.size() && _op_handler.send_packet(key, pak);
 	}
 
 	template<typename Key, typename Handler> inline

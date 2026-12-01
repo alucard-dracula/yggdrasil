@@ -67,16 +67,6 @@ public:
 	{
 	}
 
-//	udp_pak_id(BOOST_RV_REF(id_type) id)
-//		: _id(boost::move(id))
-//	{
-//	}
-//
-//	udp_pak_id(const id_type& id)
-//		: _id(id)
-//	{
-//	}
-
     udp_pak_id(id_type id)
 		: _id(id)
 	{
@@ -97,18 +87,6 @@ public:
 	}
 
 public:
-//	this_type& operator=(BOOST_RV_REF(id_type) id)
-//	{
-//		copy_or_move_or_swap(_id, boost::move(id));
-//		return *this;
-//	}
-//
-//	this_type& operator=(const id_type& id)
-//	{
-//		_id = id;
-//		return *this;
-//	}
-
     this_type& operator=(id_type id)
 	{
 		_id = id;
@@ -158,11 +136,6 @@ public:
 	}
 
 public:
-//	inline bool compare_eq(const id_type& id) const
-//	{
-//		return _id == id;
-//	}
-
     inline bool compare_eq(id_type id) const
 	{
 		return _id == id;

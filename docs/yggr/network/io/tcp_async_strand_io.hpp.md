@@ -1,89 +1,73 @@
-# `yggr::network::io::tcp_async_strand_io`（文件：`tcp_async_strand_io.hpp`）
+# tcp_async_strand_io.hpp 文档
 
-## 概要
-- **目的**：基于 Boost.Asio 的异步 I/O 封装，提供一个以 `strand` 串行化回调、支持静态/动态包格式的 TCP 异步发送/接收实现，继承自 `Linker`（由上层链接器/协议实现提供）。
-- **位置**：`yggr/network/io/tcp_async_strand_io.hpp`（与该文档同目录）。
-- **适用场景**：作为网络层通信的 I/O 实现被连接器/会话复用，提供封包发送队列、异步读写、接收缓冲池与错误处理。
+## 文件简介
 
-## 主要模板参数与别名
-模板参数：
-- `Linker`：协议/连接层实现类型（需要提供 `protocol_tag_type`、`service_type`、`socket_type`、`deadline_timer_type`、`get_link()` 等接口）。
-- `OPacket`：发送数据包类型（`send_data_type`），应定义 `buf_type`, `packet_tag_type`, `data_buf()`, `size()` 等接口。
-- `IPacket`：接收数据包类型（`recv_data_type`），应定义 `buf_type`, `size_container_type`, `net_info_type`, `packet_tag_type` 等。
+`yggr::network::io::tcp_async_strand_io` 是基于 Boost.Asio 的 TCP 异步 I/O 基类模板，继承自连接器类型 `Linker`。它通过发送队列处理异步写入，按包标签支持固定长度包和动态长度包的接收，并用 `strand` 串行执行异步操作的完成回调。
 
-常用别名（摘选）：
-- `send_data_type` / `recv_data_type`
-- `service_type` / `strand_type`（`service_type::strand`）
-- `data_buf_type`（`send_data_buf_type`）
-- `recv_buf_queue_type`：静态接收缓冲池队列类型（`safe_buffered_object<wrap_recv_buf_type>`）
+此类的构造函数、析构函数和主要 I/O 操作均为 `protected`，通常由更高层的连接或会话类型继承并封装使用。
 
-编译期断言：
-- 使用 `BOOST_MPL_ASSERT` 验证 `service_type` 与 `link_init_type` 相同；验证发送/接收缓冲类型一致。
+## 模板参数
 
-## 错误与异常定义
-- 文件内部使用宏：`YGGR_PP_NETWORK_IO_ERROR_DEF("tcp_async_strand_io")` 来注册 I/O 相关错误码（例如接收大小/头/数据错误）。这些错误在处理失败时会通过 `exception::exception::throw_error` 抛出（见 `handler_recv_*` 中的错误路径）。
-
-## 发送流程（send）
-- 公共方法：
-  - `send_packet(Pak& pak, Handler handler)`：将包放入 `out_queue`，由队列调度实际发送。
-  - `next_send()`：通知队列继续下一次发送。
-  - `exec_send_packet` -> `prv_send_packet`：根据包的 `packet_tag_type`（静态/动态）分别处理：
-    - 静态包（`tag_static_type`）：将数据指针包装为单一 `const_buffer` 并调用 `boost::asio::async_write`。
-    - 动态包（`tag_dynamic_type`）：先生成 `size_container`（包含 net_info_size 与 data_size），再把 size、net_info、data 三段组成 `const_buffer` 数组并 `async_write`。
-- 所有 async 写操作通过 `_strand.wrap(handler)` 来保证 handler 在该 `strand` 中串行执行。
-
-## 接收流程（recv）
-- 对外接口：`recv_packet<TupleHandler>(handler)`，通过 `prv_recv_packet<Pak>(handler, tag*)` 分发到静态或动态处理。
-
-- 静态包接收（`prv_recv_packet` + `handler_recv_data_of_static`）：
-  - 从 `_s_recv_buf_queue`（静态缓冲池）取出缓冲区指针 `precv_buf`，检查缓冲大小 `pak_type::buf_size()`。
-  - 使用 `async_read` 读取固定长度 `buf_size` 到该缓冲区，回调 `handler_recv_data_of_static`。
-  - 回调中如果读取未完成且无错误，继续 `async_read` 剩余字节；如发生错误或其它异常，归还缓冲区并调用用户 handler 以及抛出 `E_invalid_recv_data` 错误。
-  - 成功读取后构造 `pak_type` 并将缓冲区还回队列，然后调用用户 handler（通过 `prv_s_call_handler_0` / `prv_s_call_handler_1`）。
-
-- 动态包接收（`prv_recv_packet` + `handler_recv_size` + `handler_recv_data_of_dynamic`）：
-  - 首先读取 `size_container`（固定大小），回调 `handler_recv_size`。
-  - 在 `handler_recv_size` 中将 `size_container` ntoh，校验 `effective()` 和 `data_buf_size` 与 `limit_buf_size()`；如超限或非法返回错误。
-  - 分配/调整缓冲区以容纳 header + data，通过 `async_read` 读取两段（info + data），回调 `handler_recv_data_of_dynamic`。
-  - 回调中构造 `net_info` 和 `pak_type(net_info, data_ptr, data_end)` 并交给用户 handler；异常路径会抛出 `E_invalid_recv_size` 或 `E_invalid_recv_data`。
-
-- 接收回调中使用 `utility::args_holder_nv` / `basic_args_holder_nv_type` 封装 tuple 风格的 handler（例如 `(on_recv, on_complete)`），并通过 `prv_s_call_handler_0`/`1` 调用。
-
-## 缓冲池与静态成员
-- 类声明了一个静态 `recv_buf_queue_type tcp_async_strand_io:: _s_recv_buf_queue` 用于复用接收缓冲，避免频繁分配。
-- 池在类模板实例化后静态定义（既见文件底部的定义），用于所有该模板实例共享缓冲区资源。
-
-## 线程与同步
-- 使用 `strand_type _strand` 将所有异步 handler 包装，保证 handler 在 `strand` 中串行调用，避免并发回调带来的竞态。
-- 输出队列 `_out_queue` （`opackets_queue<this_type>`）负责串行化发送请求，减少并发发送冲突。
-
-## 错误处理与用户 handler 调用约定
-- 用户 handler 以 tuple (`handler_type`) 形式传入，`prv_s_call_handler_0` 将以 `(err_code, pak)` 的方式调用第一个函数对象，`prv_s_call_handler_1` 则调用第二个（通常为完成/cleanup 回调）。
-- 在接收过程中发生错误时，除了调用用户 handler 以外，代码会使用 `exception::exception::throw_error(error_maker_type::make_error(...))` 抛出由 `YGGR_PP_NETWORK_IO_ERROR_DEF` 定义的错误码，以便上层记录或处理。
-
-## 使用示例（伪代码）
 ```cpp
-// Linker 类型由上层提供，必须提供 get_link(), close(), check_state(), strand 等。
-using IO = yggr::network::io::tcp_async_strand_io<MyLinker, MyOPacket, MyIPacket>;
-
-MyLinker::link_init_type link_init = /* ... */;
-IO io(link_init);
-
-// 发送示例：
-MyOPacket outpak = /* 填充 */;
-io.send_packet(outpak, [](const boost::system::error_code& err){ /* send complete */ });
-
-// 接收示例：
-auto recv_handler = std::make_tuple(
-    [](const boost::system::error_code& err, MyIPacket pak){ /* on recv */ },
-    [](){ /* on complete */ }
-);
-io.recv_packet<MyIPacket>(recv_handler);
+template<typename Linker, typename OPacket, typename IPacket>
+class tcp_async_strand_io;
 ```
 
-## 注意事项与建议
-- 确保 `OPacket` / `IPacket` 的缓冲接口与 `buf()` / `buf_size()` / `size_container_size()` 等一致，错误适配会导致读取/写入异常或抛错。
-- `strand` 保证 handler 串行化，但若 `IO` 实例被多线程共享，仍需保证 `linker`/`server` 层的线程安全语义。
-- 异常路径中有抛出错误的语句，若上层不捕获会导致终止，请在上层捕获或在 handler 中做好错误处理。
-- 根据平台/编译器，`boost::shared_from_raw(this)` 用于在绑定回调时保持对象生命周期，请确保 `this` 在 shared_from_raw 场景下有效。
+- `Linker`：连接器基类，需提供本类使用的协议、服务、socket、endpoint、link 初始化及 link 类型，并支持 `get_link()` 和 `close()` 等操作。
+- `OPacket`：发送包类型，须提供 `buf_type`、`packet_tag_type`、`size()` 和相应的数据缓冲访问接口。
+- `IPacket`：接收包类型，须提供 `buf_type`、`packet_tag_type` 及与包布局匹配的静态或动态接收接口。
 
+编译期检查要求 `Linker::service_type` 与 `Linker::link_init_type` 相同，且发送包和接收包的 `buf_type` 相同。包类型的 `packet_tag_type` 决定使用静态包还是动态包流程。
+
+## 主要类型别名
+
+- `linker_type`、`opacket_type`、`ipacket_type`：三个模板参数。
+- `send_data_type` / `recv_data_type`：分别对应 `OPacket` / `IPacket`。
+- `protocol_tag_type`、`service_type`、`socket_type`、`endpoint_type`、`link_type` 等：从 `Linker` 获取。
+- `data_buf_type`：发送包和接收包共同的缓冲区类型。
+
+## 发送
+
+派生类可调用 `send_packet(pak, handler)` 将非空包交给内部 `opackets_queue` 排队。队列通过 `exec_send_packet()` 调用实际写入逻辑；`next_send()` 用于推进队列，`close()` 会清空发送队列并关闭底层 link。
+
+- **静态包**：将 `pak.data_buf()` 和 `pak.size()` 组成一个 Asio 常量缓冲区，使用 `boost::asio::async_write` 发送。
+- **动态包**：将网络字节序的 `size_container`、网络信息缓冲区和数据缓冲区组成三个缓冲区，按顺序使用 `async_write` 发送。
+
+发送完成 handler 由 `_strand.wrap(handler)` 包装，在对应 strand 上执行。
+
+## 接收
+
+派生类通过 `recv_packet<Pak>(handler)` 发起接收。接收缓冲区从该模板实例共享的静态 `safe_buffered_object` 队列中取出，完成后归还。
+
+### 静态包
+
+1. 从 `Pak::buf_size()` 获取固定接收长度。
+2. 使用 `async_read` 读取指定长度；若一次读取未完成且没有错误，则继续读取剩余数据。
+3. 读取完成后用缓冲区构造 `Pak`，归还缓冲区，并调用用户回调。
+
+### 动态包
+
+1. 先读取 `Pak::size_container_size()` 个字节作为长度容器，并转换到主机字节序。
+2. 检查长度容器有效性、区域大小及缓冲区最大容量；无效长度会通过错误码回调报告。
+3. 调整接收缓冲区大小，再读取网络信息和数据负载。
+4. 由网络信息区构造 `net_info`，并与数据范围一起构造 `Pak`；随后归还缓冲区并调用用户回调。
+
+## 接收回调与错误处理
+
+接收 handler 以 tuple 风格传入：
+
+- 第 0 个元素接收 `(error_code, pak)`。
+- 第 1 个元素为无参数回调，在部分异步读取错误路径中调用。
+
+缓冲区不可用、包长度非法或读取失败时，会构造相应的 Boost.System 错误码并调用第 0 个 handler。部分读取失败路径还会通过 `YGGR_PP_NETWORK_IO_ERROR_DEF("tcp_async_strand_io")` 定义的错误机制抛出接收错误。调用方应在上层处理错误码及该错误机制可能产生的异常。
+
+## 线程与对象生命周期
+
+- `_strand` 用于串行化异步完成 handler；发送请求另由 `_out_queue` 排队。
+- 这些机制不替代对 `Linker` 及上层共享状态的线程安全管理。
+- 异步接收回调绑定时使用 `boost::shared_from_raw(this)`；使用该类的派生对象时，应遵循项目对该生命周期管理方式的要求，确保异步操作期间对象仍有效。
+- 接收缓冲区队列是类模板实例的静态成员，同一模板实例的多个对象共享该缓冲区池。
+
+## 使用说明
+
+该类本身不提供公开构造入口。应由派生连接/会话类在其构造和接口中处理 `link_init_type`，并在适当位置调用受保护的 `send_packet()`、`recv_packet()` 和 `close()`。`OPacket` / `IPacket` 必须与对应的静态或动态包格式及缓冲区接口一致。

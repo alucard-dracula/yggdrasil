@@ -206,8 +206,7 @@ public:
 
 		std::size_t ilen = charset_base_foo::strlen(input);
 		std::size_t ilen_byte = ilen * sizeof(in_char_type);
-		//std::size_t xchglen = charset_base_foo::xchglen(ilen);
-		//std::size_t xchglen = charset_base_foo::xchglen(ilen_byte);
+
 		std::size_t xchglen = 
 			charset_base_foo::xchglen(
 				charset_name_t<in_char_type>() == _src_charset?
@@ -269,8 +268,7 @@ public:
 		}
 
 		std::size_t ilen_byte = n * sizeof(in_char_type);
-		//std::size_t xchglen = charset_base_foo::xchglen(n);
-		//std::size_t xchglen = charset_base_foo::xchglen(ilen_byte);
+
 		std::size_t xchglen = 
 			charset_base_foo::xchglen(
 				charset_name_t<in_char_type>() == _src_charset?
@@ -326,8 +324,7 @@ public:
 
 		std::size_t ilen = boost::size(input);
 		std::size_t ilen_byte = ilen * sizeof(in_char_type);
-		//std::size_t xchglen = charset_base_foo::xchglen(ilen);
-		//std::size_t xchglen = charset_base_foo::xchglen(ilen_byte);
+
 		std::size_t xchglen = 
 			charset_base_foo::xchglen(
 				charset_name_t<in_char_type>() == _src_charset?

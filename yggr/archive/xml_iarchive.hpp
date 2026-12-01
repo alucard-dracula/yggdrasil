@@ -383,7 +383,6 @@ public:
 
 	inline void load(boost::serialization::collection_size_type& t)
 	{
-		//std::size_t tmp = 0;
 		ser_size_type tmp = 0;
 		base_type::load(tmp);
 		t = boost::serialization::collection_size_type(tmp);

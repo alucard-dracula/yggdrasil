@@ -20,7 +20,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="tuple\tuple_sub_tuple_test.cpp">
+    <ClCompile Include="math\failed_rational_test.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

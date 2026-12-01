@@ -1127,6 +1127,7 @@
 		<ClInclude Include="math\pascals_triangle.hpp"/>
 		<ClInclude Include="math\arrangement.hpp"/>
 		<ClInclude Include="math\range_value.hpp"/>
+		<ClInclude Include="math\rational.hpp"/>
 		<ClInclude Include="math\sign.hpp"/>
 		<ClInclude Include="math\sqrt.hpp"/>
 		<ClInclude Include="math\vector2d.hpp"/>
@@ -1188,7 +1189,6 @@
 		<ClInclude Include="network\heart\heart_timer_task_pak.hpp"/>
 		<ClInclude Include="network\io\io_error_def.hpp"/>
 		<ClInclude Include="network\io\tcp_async_strand_io.hpp"/>
-		<ClInclude Include="network\io\tcp_sync_io.hpp"/>
 		<ClInclude Include="network\io\udp_async_strand_io.hpp"/>
 		<ClInclude Include="network\network_mixer_handler.hpp"/>
 		<ClInclude Include="network\network_config\network_balance_udp_config.hpp"/>
@@ -2807,6 +2807,7 @@
 		<ClInclude Include="utility\args_anchor.hpp"/>
 		<ClInclude Include="utility\args_holder_nv.hpp"/>
 		<ClInclude Include="utility\default_value_comparer.hpp"/>
+		<ClInclude Include="utility\failed_reference.hpp"/>
 		<ClInclude Include="utility\get_element.hpp"/>
 		<ClInclude Include="utility\get_element_default.hpp"/>
 		<ClInclude Include="utility\identity.hpp"/>
@@ -2821,6 +2822,7 @@
 		<ClInclude Include="utility\member_var_modify_helper.hpp"/>
 		<ClInclude Include="utility\pair.hpp"/>
 		<ClInclude Include="utility\pair_compare.hpp"/>
+		<ClInclude Include="utility\static_reference.hpp"/>
 		<ClInclude Include="utility\to_ref_helper.hpp"/>
 		<ClInclude Include="utility\sao_buffer.hpp"/>
 		<ClInclude Include="utility\swap.hpp"/>

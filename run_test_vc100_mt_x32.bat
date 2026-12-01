@@ -241,6 +241,7 @@ cp -fr ../Release-MT-Win32/vc100/yggr_lua_base_type.dll ./
 "../Release-MT-Win32/vc100/math_division_ex_test.exe" --batch-test
 "../Release-MT-Win32/vc100/math_elo_rating_test.exe" --batch-test
 "../Release-MT-Win32/vc100/math_factorial_test.exe" --batch-test
+"../Release-MT-Win32/vc100/math_failed_rational_test.exe" --batch-test
 "../Release-MT-Win32/vc100/math_fast_sqrt_check.exe" --batch-test
 "../Release-MT-Win32/vc100/math_gcd_lcm_test.exe" --batch-test
 "../Release-MT-Win32/vc100/math_math_some_test.exe" --batch-test
@@ -570,4 +571,4 @@ cp -fr ../Release-MT-Win32/vc100/yggr_lua_base_type.dll ./
 "../Release-MT-Win32/vc100/type_traits_bits_bytes_to_types_test.exe" --batch-test
 "../Release-MT-Win32/vc100/type_traits_has_functional_member_t_test.exe" --batch-test
 "../Release-MT-Win32/vc100/type_traits_has_operator_function_test.exe" --batch-test
-"../Release-MT-Win32/vc100/type_traits_has_operator_index_member_access_test.exe" 
+"../Release-MT-Win32/vc100/type_traits_has_operator_index_member_access_test.ex

@@ -1025,13 +1025,11 @@ int main_detail(int argc, char* argv[])
 
 	assert(maped_need_fix_vcxproj_files.size() == need_fix_vcxproj_files.size());
 
-	//std::size_t vcxproj_fixed_count =
-		vcxproj_list_to_cbp(
-			maped_need_fix_vcxproj_files,
-			cfg_sample.file_tag_, cb_sample_map, cfg_lib_dep_info,
-			failed_vcxproj_files, ignore_vcxproj_files);
+	vcxproj_list_to_cbp(
+		maped_need_fix_vcxproj_files,
+		cfg_sample.file_tag_, cb_sample_map, cfg_lib_dep_info,
+		failed_vcxproj_files, ignore_vcxproj_files);
 
-	//assert(vcxproj_fixed_count);
 
 	file_list_type failed_sln_files;
 	file_list_type ignore_sln_files;
